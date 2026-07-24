@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Apollo Stress-Test — API verification harness</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main>
+    <h1>Apollo Stress-Test — verification harness</h1>
+    <p class="phase">Standalone API checks. The full app is <a href="index.html">index.html</a>.</p>
+
+    <section>
+      <h2>Settings</h2>
+      <p class="note">🔒 Your API key and agent ID stay in <strong>this browser only</strong>.</p>
+      <div class="row">
+        <label>Chatbase API key<input id="apiKey" type="password" autocomplete="off" placeholder="Bearer key" /></label>
+        <label>Apollo agent ID<input id="agentId" type="text" autocomplete="off" placeholder="chatbotId" /></label>
+      </div>
+      <button id="saveBtn">Save to this browser</button><span id="saveStatus" class="status"></span>
+    </section>
+
+    <section>
+      <h2>Verify 1–3 · round-trip, CORS, shape, stream</h2>
+      <button id="v13btn">Run round-trip verification</button>
+      <div id="v13out" class="output"></div>
+    </section>
+    <section>
+      <h2>Verify 4 · judge respects injected context (belief framing)</h2>
+      <button id="v4btn">Run judge-context verification</button>
+      <div id="v4out" class="output"></div>
+    </section>
+    <section>
+      <h2>Verify 4b · judge as a GRADER (comparison framing)</h2>
+      <button id="v4bbtn">Run judge-as-grader verification</button>
+      <div id="v4bout" class="output"></div>
+    </section>
+    <section>
+      <h2>Verify 5 · get-conversations shape (mine real questions)</h2>
+      <p class="muted">Fetches your recent conversations and shows the exact JSON so we can lock how to pull real user questions.</p>
+      <button id="v5btn">Fetch recent conversations</button>
+      <div id="v5out" class="output"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initSettings, runRoundTrip, runJudgeContext, runJudgeGrading, runConversations } from "./js/verify.js";
+    initSettings();
+    document.getElementById("v13btn").addEventListener("click", runRoundTrip);
+    document.getElementById("v4btn").addEventListener("click", runJudgeContext);
+    document.getElementById("v4bbtn").addEventListener("click", runJudgeGrading);
+    document.getElementById("v5btn").addEventListener("click", runConversations);
+  </script>
+</body>
+</html>

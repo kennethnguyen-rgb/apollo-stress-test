@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Apollo Stress-Test</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main>
+    <header class="app-header">
+      <h1>Apollo Stress-Test</h1>
+      <p class="phase">Generate questions → ask Apollo → judge answers → report fixes. Read-and-judge only; never edits the agent.</p>
+    </header>
+
+    <!-- (a) SETTINGS ------------------------------------------------------ -->
+    <section id="settings">
+      <h2>1 · Settings</h2>
+      <p class="note">
+        🔒 Your API key and agent ID are stored in <strong>this browser only</strong>
+        (localStorage). They are never committed to git and are sent only to
+        Chatbase over HTTPS. On a shared computer, use <em>Clear</em> when done.
+      </p>
+      <div class="row">
+        <label>Chatbase API key
+          <input id="apiKey" type="password" autocomplete="off" placeholder="Bearer key from Chatbase" />
+        </label>
+        <label>Apollo agent ID
+          <input id="agentId" type="text" autocomplete="off" placeholder="chatbotId" />
+        </label>
+      </div>
+      <div class="btnrow">
+        <button id="saveBtn">Save</button>
+        <button id="testBtn" class="ghost">Test connection</button>
+        <button id="clearBtn" class="ghost danger">Clear</button>
+        <span id="settingsStatus" class="status"></span>
+      </div>
+    </section>
+
+    <!-- (b) RUN A TEST ---------------------------------------------------- -->
+    <section id="run">
+      <h2>2 · Run a test</h2>
+
+      <div id="lastRunBanner" class="banner hidden"></div>
+
+      <div class="choice">
+        <label class="radio"><input type="radio" name="qsource" value="biweekly" checked /> Biweekly stress test <span class="muted">(core + real + new)</span></label>
+        <label class="radio"><input type="radio" name="qsource" value="auto" /> Auto-generate
+          <input id="autoCount" type="number" min="1" max="200" value="50" class="mininum" />
+        </label>
+        <label class="radio"><input type="radio" name="qsource" value="pasted" /> Paste / upload my own</label>
+      </div>
+
+      <!-- BIWEEKLY: three-stream mix -->
+      <div id="biweeklyWrap">
+        <div class="mixrow">
+          <label class="inline">Core <input id="canaryCount" type="number" min="0" max="100" value="15" class="mininum" /></label>
+          <label class="inline">Real <input id="realCount" type="number" min="0" max="200" value="25" class="mininum" /></label>
+          <label class="inline">New (KB) <input id="genCount" type="number" min="0" max="100" value="10" class="mininum" /></label>
+          <label class="inline chk"><input id="lowScorePrio" type="checkbox" checked /> prioritize answers Apollo scored low</label>
+        </div>
+        <p class="muted small">
+          <strong>Core</strong> = fixed set, same every cycle (trend line). <strong>Real</strong> = mined from
+          your live Chatbase logs, deduped against recent runs. <strong>New</strong> = generated from your reference KB.
+        </p>
+        <details class="canaryedit">
+          <summary>Edit core question set (<span id="canaryCountLabel">…</span>)</summary>
+          <p class="muted small">One question per line. These run unchanged every cycle so you can track regressions.</p>
+          <textarea id="canaryBox" rows="10" placeholder="One core question per line…"></textarea>
+          <div class="btnrow">
+            <button id="canarySave" class="ghost">Save core set</button>
+            <button id="canaryReset" class="ghost">Reset to defaults</button>
+            <span id="canaryStatus" class="status"></span>
+          </div>
+        </details>
+      </div>
+
+      <div id="pasteWrap" class="hidden">
+        <textarea id="pasteBox" rows="6" placeholder="One question per line…"></textarea>
+        <label class="fileline">Or upload a .txt file:
+          <input id="questionFile" type="file" accept=".txt,.md,text/plain" />
+        </label>
+      </div>
+
+      <div class="refblock">
+        <div class="refhead">
+          <strong>Reference KB</strong> <span class="muted">(optional · saved in this browser · used by every run)</span>
+          <span id="refStatus" class="muted refstatus"></span>
+        </div>
+
+        <div class="reftabs">
+          <label class="fileline">Upload files (txt / md / PDF / Word .docx, parsed in your browser):
+            <input id="refFiles" type="file" accept=".txt,.md,.pdf,.docx" multiple />
+          </label>
+          <details class="pasteref">
+            <summary>Or paste / edit a master list</summary>
+            <input id="refPasteName" type="text" placeholder="Name for this entry (e.g. Master KB — July)" />
+            <textarea id="refPasteBox" rows="6" placeholder="Paste your merged reference text here…"></textarea>
+            <button id="refPasteSave" class="ghost">Save to reference KB</button>
+          </details>
+        </div>
+
+        <div id="refList" class="reflist"></div>
+
+        <p class="warn-box">
+          ⚠️ <strong>Judge limitation:</strong> the judge is Chatbase itself and shares
+          Apollo's knowledge base. With a reference loaded, it grades against your
+          reference and can catch KB-is-wrong errors. Without one — or where a question
+          isn't covered — a "Correct" verdict rests on general reasoning and may miss
+          errors caused by the KB itself. Don't over-trust an all-clear.
+        </p>
+      </div>
+
+      <div class="btnrow">
+        <button id="startBtn">Start run</button>
+        <button id="stopBtn" class="ghost danger hidden">Stop</button>
+      </div>
+    </section>
+
+    <!-- (c) LIVE PROGRESS ------------------------------------------------- -->
+    <section id="progress" class="hidden">
+      <h2>3 · Live progress</h2>
+      <div class="progwrap"><div id="progbar" class="progbar"></div></div>
+      <p id="progText" class="muted"></p>
+    </section>
+
+    <!-- (d) RESULTS ------------------------------------------------------- -->
+    <section id="results" class="hidden">
+      <h2>4 · Results <span id="runLabel" class="muted"></span></h2>
+      <div id="summary" class="summary"></div>
+      <div class="filters" id="filters">
+        <button data-f="all" class="active">All</button>
+        <button data-f="flagged">Flagged</button>
+        <button data-f="Likely Incorrect">Likely Incorrect</button>
+        <button data-f="Uncertain">Uncertain</button>
+        <button data-f="Correct">Correct</button>
+      </div>
+      <div id="resultTable" class="table"></div>
+    </section>
+
+    <!-- (e) REPORT -------------------------------------------------------- -->
+    <section id="report" class="hidden">
+      <h2>5 · Report <span class="muted">(worst first)</span></h2>
+      <div class="btnrow">
+        <button id="csvBtn" class="ghost">Download CSV</button>
+        <button id="mdBtn" class="ghost">Download Markdown</button>
+      </div>
+      <div id="reportBody" class="reportbody"></div>
+    </section>
+
+    <!-- (f) HISTORY ------------------------------------------------------- -->
+    <section id="history">
+      <h2>6 · History</h2>
+      <p class="muted">Past runs saved in this browser. Open to review, or delete.</p>
+      <div id="trend" class="trend hidden"></div>
+      <div id="historyList" class="table"></div>
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
